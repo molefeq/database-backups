@@ -36,7 +36,7 @@ begin
       jsonb_agg(
         jsonb_build_object(
           'id', pimg.id,
-          'imageFileName', pimg.image_file_name
+          'image_file_name', pimg.image_file_name
         )
       ) AS images
     FROM que_ads.policy_image pimg
@@ -69,6 +69,16 @@ begin
       c.code AS city_code,
       c.province_id AS city_province_id,
 
+      -- count policies in same city
+      (SELECT COUNT(*) 
+      FROM que_ads.policy p2 
+      WHERE p2.city_id = p.city_id) AS total_policies_in_city,
+
+      -- count policies in same province
+      (SELECT COUNT(*) 
+      FROM que_ads.policy pi INNER JOIN que_ads.city ci ON pi.city_id = ci.id
+      WHERE ci.province_id = pr.id) AS total_policies_in_province,
+
       pr.id AS province_id,
       pr.name AS province_name,
       pr.code AS province_code,
@@ -76,11 +86,19 @@ begin
       sc.id AS sub_category_id,
       sc.name AS sub_category_name,
 
+      -- count policies in same subcategory
+      (SELECT COUNT(*) 
+      FROM que_ads.policy p3 
+      WHERE p3.sub_category_id = p.sub_category_id) AS total_policies_in_sub_categories,
+
+      -- count policies in same category
+      (SELECT COUNT(*) 
+      FROM que_ads.policy pi INNER JOIN que_ads.sub_category sci ON pi.sub_category_id = sci.id
+      WHERE sci.category_id = cat.id) AS total_policies_in_categories,
+
       cat.id AS category_id,
       cat.name AS category_name,
-
       COALESCE(ig.images, '[]'::jsonb) AS images
-
     FROM que_ads.policy p
     JOIN que_ads."user" u ON u.id = p.user_id
     JOIN que_ads.city c ON c.id = p.city_id
@@ -123,21 +141,25 @@ begin
         'name', city_name,
         'postalCode', city_postal_code,
         'code', city_code,
-        'provinceId', city_province_id
+        'provinceId', city_province_id,
+        'policyCount', total_policies_in_city
       ),
       'province', jsonb_build_object(
         'id', province_id,
         'name', province_name,
-        'code', province_code
+        'code', province_code,
+        'policyCount', total_policies_in_province
       ),
       'subCategory', jsonb_build_object(
         'id', sub_category_id,
         'name', sub_category_name,
-        'categoryId', category_id
+        'categoryId', category_id,
+        'policyCount', total_policies_in_sub_categories
       ),
       'category', jsonb_build_object(
         'id', category_id,
-        'name', category_name
+        'name', category_name,
+        'policyCount', total_policies_in_categories
       ),
       'images', images
     )), '[]'::jsonb) INTO policies
