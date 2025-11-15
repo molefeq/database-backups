@@ -166,7 +166,7 @@ begin
   FROM paged_policies;
 
   result := jsonb_build_object(
-    'total', total_count,
+    'totalItems', total_count,
     'items', coalesce(policies, '[]'::jsonb)
   );
 
